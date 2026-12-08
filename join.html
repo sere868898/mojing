@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>加入魔鏡記帳本</title>
+<style>
+  body{margin:0;min-height:100vh;font-family:system-ui,-apple-system,"Noto Sans TC","Microsoft JhengHei",sans-serif;
+    background:radial-gradient(circle at 30% 0%,#3a2d6e,#1d1636 60%);color:#f6f0ff;display:flex;justify-content:center}
+  .card{max-width:460px;width:100%;padding:28px 22px 40px;box-sizing:border-box}
+  h1{font-size:26px;margin:8px 0 6px;text-align:center}
+  .mirror{font-size:56px;text-align:center}
+  .who{text-align:center;color:#d8ccff;line-height:1.6;margin:0 0 22px}
+  .step{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.15);border-radius:18px;padding:16px;margin:12px 0}
+  .step b{font-size:17px}
+  .step p{margin:6px 0 10px;color:#d8ccff;line-height:1.6;font-size:14px}
+  .num{display:inline-flex;width:26px;height:26px;border-radius:50%;background:#f5c84c;color:#2a1d55;font-weight:700;align-items:center;justify-content:center;margin-right:8px}
+  button,.btn{display:block;width:100%;padding:14px;border:0;border-radius:14px;font-size:17px;font-weight:700;background:#f5c84c;color:#2a1d55;text-align:center;text-decoration:none;box-sizing:border-box;cursor:pointer}
+  button.ghost{background:transparent;color:#f5c84c;border:2px solid #f5c84c}
+  button:disabled{opacity:.5}
+  .note{font-size:13px;color:#bfb2ea;line-height:1.7;margin-top:18px}
+  .msg{margin-top:10px;font-size:14px;line-height:1.6;color:#ffd9a0}
+  .done{display:none;text-align:center}
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="mirror">🪞</div>
+  <h1>加入共用記帳本</h1>
+  <p class="who" id="who"></p>
+
+  <div id="steps">
+    <div class="step"><span class="num">1</span><b>申請加入</b>
+      <p>會打開 Google 雲端硬碟，請按「<b>要求存取權</b>」。對方的魔鏡記帳本會跳出通知，問他要不要同意。</p>
+      <button id="ask">申請加入</button></div>
+    <div class="step"><span class="num">2</span><b>對方同意後，選取記帳本</b>
+      <p>回到這一頁，按下面的按鈕，在 Google 的畫面裡點一下這本記帳本，再按「選取」。<br>（Google 規定要選一次，你的 App 才讀得到這本）</p>
+      <button id="pick" class="ghost">選取記帳本</button>
+      <div class="msg" id="msg"></div></div>
+  </div>
+
+  <div class="done" id="done">
+    <div class="step"><b>✨ 完成！</b><p>回到魔鏡記帳本就會自動加入。</p>
+      <a class="btn" id="open">打開魔鏡記帳本</a></div>
+  </div>
+
+  <p class="note">⚠ 請用和魔鏡記帳本 App <b>同一個 Google 帳號</b>。<br>
+    這個網頁不會保存任何資料；記帳本存在建立者自己的 Google 雲端硬碟裡。</p>
+</div>
+
+<script>
+// 設定（都是公開的值，Google 本來就設計成可以放在網頁上）
+var CFG = {
+  clientId: '223248598384-7jtbf02kgesgrb2tubdb0atvk35cukge.apps.googleusercontent.com',          // Google Cloud「網頁應用程式」用戶端 ID
+  apiKey: 'AIzaSyDm1sVaVkFPK9WHGUH-X0RRKDw1fgqu1YQ',            // Google Cloud API 金鑰（限定 Google Picker API、限定這個網站）
+  appId: '223248598384'  // Google Cloud 專案編號
+};
+var h = new URLSearchParams(location.hash.slice(1));
+var fileId = h.get('f') || '', bookName = h.get('n') || '共用記帳本', owner = h.get('o') || '';
+var $ = function (id) { return document.getElementById(id); };
+$('who').innerHTML = fileId
+  ? (owner ? '<b>' + esc(owner) + '</b> 邀請你一起記<br>' : '') + '「<b>' + esc(bookName) + '</b>」'
+  : '這個連結不完整，請對方重新複製邀請連結給你。';
+if (!fileId) { $('steps').style.display = 'none'; }
+function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+function msg(t) { $('msg').textContent = t; }
+
+$('ask').onclick = function () { window.open('https://drive.google.com/file/d/' + encodeURIComponent(fileId) + '/view', '_blank'); };
+
+function load(src) {
+  return new Promise(function (ok, bad) { var s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = bad; document.head.appendChild(s); });
+}
+var ready = null;
+function prepare() {
+  if (!ready) ready = Promise.all([load('https://accounts.google.com/gsi/client'), load('https://apis.google.com/js/api.js')])
+    .then(function () { return new Promise(function (ok) { gapi.load('picker', ok); }); });
+  return ready;
+}
+$('pick').onclick = function () {
+  if (!CFG.clientId || !CFG.apiKey) { msg('這個邀請網頁還沒設定好，請通知建立 App 的人。'); return; }
+  $('pick').disabled = true; msg('準備中…');
+  prepare().then(function () {
+    var tc = google.accounts.oauth2.initTokenClient({
+      client_id: CFG.clientId,
+      scope: 'https://www.googleapis.com/auth/drive.file',
+      callback: function (r) {
+        $('pick').disabled = false;
+        if (!r || !r.access_token) { msg('沒有登入 Google，請再試一次。'); return; }
+        msg('');
+        showPicker(r.access_token);
+      },
+      error_callback: function () { $('pick').disabled = false; msg('沒有登入 Google，請再試一次。'); }
+    });
+    tc.requestAccessToken({ prompt: '' });
+  }).catch(function () { $('pick').disabled = false; msg('載入 Google 失敗，請檢查網路後再試。'); });
+};
+function showPicker(token) {
+  var view = new google.picker.DocsView(google.picker.ViewId.DOCS).setFileIds(fileId).setMode(google.picker.DocsViewMode.LIST);
+  new google.picker.PickerBuilder()
+    .addView(view)
+    .setOAuthToken(token)
+    .setDeveloperKey(CFG.apiKey)
+    .setAppId(CFG.appId)
+    .setLocale('zh-TW')
+    .setTitle('點一下「' + bookName + '」，再按「選取」')
+    .setCallback(function (d) {
+      if (d.action === google.picker.Action.PICKED) finish();
+      else if (d.action === google.picker.Action.CANCEL) msg('如果裡面看不到檔案，表示對方還沒同意，請等他同意後再試。');
+    })
+    .build().setVisible(true);
+}
+function finish() {
+  $('steps').style.display = 'none';
+  $('done').style.display = 'block';
+  var url = 'intent://join?f=' + encodeURIComponent(fileId) + '&n=' + encodeURIComponent(bookName) + '#Intent;scheme=mojing;package=tw.jizhangben.app;end';
+  $('open').href = url;
+  setTimeout(function () { location.href = url; }, 600);
+}
+</script>
+</body>
+</html>
