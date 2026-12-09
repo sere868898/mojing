@@ -29,6 +29,11 @@
   <h1>加入共用記帳本</h1>
   <p class="who" id="who"></p>
 
+  <div id="inapp" class="step" style="display:none"><b>⚠ 請改用 Chrome 開啟</b>
+    <p>你現在是在 LINE／Facebook 這類 App 裡面開這個網頁，Google 不允許在這裡登入，會卡在空白頁。<br>按下面的按鈕，用 Chrome 打開就可以了。</p>
+    <a class="btn" id="toChrome">用 Chrome 開啟</a>
+    <p style="font-size:13px;margin-top:10px">如果按了沒反應：點右上角的「⋮」，選「用瀏覽器開啟」。</p></div>
+
   <div id="steps">
     <div class="step"><b>只要一步 👇</b>
       <p>按下面的按鈕，選你的 Google 帳號，<br>畫面裡只會有一本「<b id="bn"></b>」，<b>點它一下</b>就完成了。<br>
@@ -53,7 +58,24 @@ var CFG = {
   apiKey: 'AIzaSyDm1sVaVkFPK9WHGUH-X0RRKDw1fgqu1YQ',            // Google Cloud API 金鑰（限定 Google Picker API、限定這個網站）
   appId: '223248598384'  // Google Cloud 專案編號
 };
-var h = new URLSearchParams(location.hash.slice(1));
+// 參數放在 # 後面；從 Chrome 轉過來的會放在 ? 後面
+var h = new URLSearchParams(location.hash.length > 1 ? location.hash.slice(1) : location.search.slice(1));
+// LINE、Facebook、IG 這類 App 內建的瀏覽器：Google 不准在裡面登入 → 跳到手機的瀏覽器
+(function () {
+  var ua = navigator.userAgent || '';
+  var inApp = /Line\/|FBAN|FBAV|FB_IAB|Instagram|MicroMessenger|; wv\)/i.test(ua);
+  if (!inApp) return;
+  var keep = new URLSearchParams();
+  ['f', 'n', 'o'].forEach(function (k) { if (h.get(k)) keep.set(k, h.get(k)); });
+  var path = location.host + location.pathname;
+  if (/Line\//i.test(ua) && !/openExternalBrowser=1/.test(location.search)) {   // LINE 看到這個參數會自己用外部瀏覽器開
+    location.replace(location.pathname + '?openExternalBrowser=1&' + keep.toString());
+    return;
+  }
+  document.getElementById('inapp').style.display = 'block';
+  document.getElementById('steps').style.display = 'none';
+  document.getElementById('toChrome').href = 'intent://' + path + '?' + keep.toString() + '#Intent;scheme=https;package=com.android.chrome;end';
+})();
 var fileId = h.get('f') || '', bookName = h.get('n') || '共用記帳本', owner = h.get('o') || '';
 var $ = function (id) { return document.getElementById(id); };
 $('who').innerHTML = fileId
