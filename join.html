@@ -30,12 +30,10 @@
   <p class="who" id="who"></p>
 
   <div id="steps">
-    <div class="step"><span class="num">1</span><b>申請加入</b>
-      <p>會打開 Google 雲端硬碟，請按「<b>要求存取權</b>」。對方的魔鏡記帳本會跳出通知，問他要不要同意。</p>
-      <button id="ask">申請加入</button></div>
-    <div class="step"><span class="num">2</span><b>對方同意後，選取記帳本</b>
-      <p>回到這一頁，按下面的按鈕，在 Google 的畫面裡點一下這本記帳本，再按「選取」。<br>（Google 規定要選一次，你的 App 才讀得到這本）</p>
-      <button id="pick" class="ghost">選取記帳本</button>
+    <div class="step"><b>只要一步 👇</b>
+      <p>按下面的按鈕，選你的 Google 帳號，<br>畫面裡只會有一本「<b id="bn"></b>」，<b>點它一下</b>就完成了。<br>
+        <span style="font-size:13px">（Google 規定要親手選一次，你的 App 才讀得到這本）</span></p>
+      <button id="pick">加入記帳本</button>
       <div class="msg" id="msg"></div></div>
   </div>
 
@@ -65,7 +63,7 @@ if (!fileId) { $('steps').style.display = 'none'; }
 function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
 function msg(t) { $('msg').textContent = t; }
 
-$('ask').onclick = function () { window.open('https://drive.google.com/file/d/' + encodeURIComponent(fileId) + '/view', '_blank'); };
+$('bn').textContent = bookName;
 
 function load(src) {
   return new Promise(function (ok, bad) { var s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = bad; document.head.appendChild(s); });
@@ -91,7 +89,7 @@ $('pick').onclick = function () {
       },
       error_callback: function () { $('pick').disabled = false; msg('沒有登入 Google，請再試一次。'); }
     });
-    tc.requestAccessToken({ prompt: '' });
+    tc.requestAccessToken({ prompt: 'select_account' });
   }).catch(function () { $('pick').disabled = false; msg('載入 Google 失敗，請檢查網路後再試。'); });
 };
 function showPicker(token) {
@@ -102,10 +100,10 @@ function showPicker(token) {
     .setDeveloperKey(CFG.apiKey)
     .setAppId(CFG.appId)
     .setLocale('zh-TW')
-    .setTitle('點一下「' + bookName + '」，再按「選取」')
+    .setTitle('點一下「' + bookName + '」')
     .setCallback(function (d) {
       if (d.action === google.picker.Action.PICKED) finish();
-      else if (d.action === google.picker.Action.CANCEL) msg('如果裡面看不到檔案，表示對方還沒同意，請等他同意後再試。');
+      else if (d.action === google.picker.Action.CANCEL) msg('如果裡面看不到記帳本：請確認對方是用「你這個 Gmail」邀請你，或請他在 App 裡重新邀請一次。');
     })
     .build().setVisible(true);
 }
